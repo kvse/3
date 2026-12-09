@@ -95,7 +95,7 @@ ndk=${BB_NDK:-$root/.local-deps/android/ndk/android-ndk-r29}
 [[ -d $ndk ]] || { echo "No Android NDK r29 (set BB_NDK, or run ./fetch-ndk.sh)" >&2; exit 1; }
 nbin=$ndk/toolchains/llvm/prebuilt/linux-x86_64
 builtins=$(ls "$nbin"/lib/clang/*/lib/linux/libclang_rt.builtins-aarch64-android.a | head -n 1)
-name=Bloodborne-Android-Rebuild-Tool
+name=ds3-native-Rebuild-Tool
 d=out/dist/$name-windows-x86_64
 rm -rf "$d"; mkdir -p "$d/share/bb-recomp" "$d/licenses"
 run "$nbin/bin/clang" --target=aarch64-linux-android30 -O2 -fPIC -fvisibility=hidden -fno-stack-protector -ffp-contract=off -c helpers/bbr_x87_all.c -o "$d/share/bb-recomp/helpers-aarch64.o"
@@ -126,15 +126,18 @@ cp ADDITIONAL_TERMS.md "$d/licenses/ADDITIONAL_TERMS.md"
 cp shared/pkg-tool/NOTICE "$d/licenses/ps4-pkg-tool-NOTICE.txt"
 cp docs/NATIVE_CPU.md "$d/NATIVE_CPU.md" 2>/dev/null || true
 cat > "$d/README.txt" <<'README'
-Bloodborne Android Rebuild Tool
-===============================
-Double-click bb-recomp.exe. Choose the folder with your Bloodborne PKG files (the base game and the 1.09 update), choose an output folder,
-press Build. When it says Done, copy the game folder it made to your phone and choose it as the game folder in the Bloodborne app.
-Full guide: NATIVE_CPU.md.
+ds3-native Rebuild Tool (Dark Souls III)
+========================================
+A modified version of the Bloodborne Android Rebuild Tool by ducvd89 (github.com/kvse/3, branch ds3), for ds3-native,
+the Dark Souls III port. It builds the game's native ARM64 code (aot/libbbaot.so) from your own dump of
+Dark Souls III: The Fire Fades Edition (CUSA07439) with update 01.03 merged in.
 
-Windows 10 (1903 or newer) or 11, 64-bit. About 8 GB of RAM and enough free disk space for the unpacked game. Windows may warn that the program
-is unknown (it is not signed): More info, then Run anyway. Command line: bb-recomp.exe --pkgs <folder> --out <folder>.
-Free software (GPL-3.0-or-later): if you paid for this, you were scammed. The files it makes come from your own game and are for you only.
+Command line (PowerShell or cmd), from this folder:
+  bb-recomp.exe --game <the game folder with eboot.bin> --out <an empty folder>
+The aot folder it writes goes next to eboot.bin on the phone. Add --jobs N to choose how many compile jobs run at once.
+Windows 10 (1903 or newer) or 11, 64-bit, a CPU with AVX2, about 8 GB of free RAM. Windows may warn that the program
+is unknown (it is not signed): More info, then Run anyway.
+Free software (GPL-3.0-or-later). The files it makes come from your own game and are for you only: never share them.
 README
 python3 - "$d" "out/dist/bb-recomp-windows-x86_64.zip" <<'PY'
 import os, sys, zipfile

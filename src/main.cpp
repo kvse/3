@@ -3,6 +3,8 @@
 //   bb-recomp --elf out/eboot.elf                    census over every FDE function -> out/recomp/
 //   bb-recomp --elf out/eboot.elf --dump 0x1234560   FEX IR of the function containing that vaddr
 //   bb-recomp --elf out/eboot.elf --scan             just the function list
+#include <cstdint>
+#include "../ds3/extra_entries_0103.inc"
 #include "census.h"
 #include "discover.h"
 #include "eh_frame.h"
@@ -65,6 +67,7 @@ static void usage() {
         "  --no-discovery       skip the search for code without an FDE (data pointers, branch targets outside every function)\n"
         "  --no-secondary       no extra units for C++ landing pads and setjmp return sites\n"
         "  --extra-entries <file>  addresses that must be unit entries: the runtime's misses log (aot-misses.log, `miss +0x...` lines) or one hex address per line\n"
+        "  --no-builtin-entries  do not add the built-in entries of a known game build (Dark Souls III 01.03's jump-table cases)\n"
         "  --validate           run FEX's IR validation pass on every unit\n"
         "  --no-passes          skip the x87 and dead-flag passes\n"
         "  --no-size-hist       skip ir_ops_by_size.csv\n"
@@ -173,6 +176,7 @@ int recompMain(int argc, char** argv) {
 }
 
 static int recompRun(int argc, char** argv) {
+  bool builtinEntriesOff = false;
   std::string elf = "out/eboot.elf", funcsFile, dumpArg, bootFile, prxDir, extraFile, gameDir, jsonFile;
   bool elfSet = false, baseSet = false, resume = false, cleanWork = false, printCatalogHash = false;
   uint64_t base = kDefaultLiftBase;  // see elf_image.h
@@ -214,6 +218,7 @@ static int recompRun(int argc, char** argv) {
     else if (is("--no-secondary")) noSecondary = true;
     else if (is("--no-discovery")) noDiscovery = true;
     else if (is("--extra-entries")) extraFile = arg();
+    else if (is("--no-builtin-entries")) builtinEntriesOff = true;
     else if (is("--validate")) co.lift.validate = true;
     else if (is("--no-passes")) co.lift.passes = false;
     else if (is("--no-size-hist")) co.sizeHist = false;
@@ -357,6 +362,16 @@ static int recompRun(int argc, char** argv) {
     if (!err.empty()) { bbrError("%s", err.c_str()); return 1; }
     printf("extra entries: %zu addresses from %s\n", extraEntries.size(), extraFile.c_str());
     if (noDiscovery) { bbrError("--extra-entries needs the discovery (not --no-discovery)"); return 2; }
+  }
+  // ds3-native: Dark Souls III 01.03's switch jump-table cases (ds3/jumptables.py), applied whenever the game image is
+  // that build: the lifter resolves few of them, and a jump into a case with no unit entry stops the game.
+  if (!builtinEntriesOff && !bootFile.empty() && !noDiscovery) {
+    uint64_t bootHash = 0, bootSize = 0;
+    if (imageHashOfBoot(bootFile, bootHash, bootSize) && bootHash == 0xf11983fb559dbe48ull) {
+      for (uint32_t a : kDs3ExtraEntries0103) extraEntries.push_back(a);
+      printf("extra entries: %zu built-in addresses for Dark Souls III 01.03 (jump-table cases; --no-builtin-entries: off)\n",
+             sizeof(kDs3ExtraEntries0103) / sizeof(*kDs3ExtraEntries0103));
+    }
   }
   bbrWork("scan", 1, 1);
   if (bbrStopRequested()) return stoppedStatus();

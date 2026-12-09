@@ -1,0 +1,65 @@
+# Builds the ds3-native Rebuild Tool for Windows (bb-recomp.exe, cross-compiled with llvm-mingw by package-windows.sh)
+# and uploads the zip. No game files are involved: the tool runs on the player's PC against their own dump.
+# The first run cross-compiles the parts of LLVM 23 the tool links (1.5-2.5 h on a GitHub runner); they are cached.
+name: Windows tool
+
+on:
+  push:
+    branches: [ds3]
+  workflow_dispatch:
+
+concurrency:
+  group: windows-tool-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    env:
+      BB_JOBS: "4"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost /usr/local/lib/android "$AGENT_TOOLSDIRECTORY/CodeQL" && df -h /
+
+      - name: Host packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build cmake python3 zstd xz-utils unzip curl
+
+      - name: Restore LLVM for mingw and the other dependencies
+        id: deps
+        uses: actions/cache/restore@v4
+        with:
+          path: .local-deps
+          key: win-deps-v1-${{ hashFiles('package-windows.sh', 'fetch-deps.sh', 'fetch-fex.sh', 'fetch-ndk.sh') }}
+          restore-keys: win-deps-v1-
+
+      - name: Build and package
+        run: |
+          mkdir -p out
+          ./package-windows.sh
+
+      - name: Trim and save the dependencies
+        if: always() && steps.deps.outputs.cache-hit != 'true'
+        run: |
+          # object files and downloads are not needed again: the libraries, headers and CMake files are
+          find .local-deps/llvm/build-mingw -name '*.o' -delete 2>/dev/null || true
+          rm -rf .local-deps/llvm/dl .local-deps/mingw/dl .local-deps/android/dl 2>/dev/null || true
+          du -sh .local-deps 2>/dev/null || true
+
+      - uses: actions/cache/save@v4
+        if: always() && steps.deps.outputs.cache-hit != 'true'
+        with:
+          path: .local-deps
+          key: win-deps-v1-${{ hashFiles('package-windows.sh', 'fetch-deps.sh', 'fetch-fex.sh', 'fetch-ndk.sh') }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ds3-native-rebuild-tool-windows
+          path: |
+            out/dist/bb-recomp-windows-x86_64.zip
+            out/dist/bb-recomp-windows-x86_64.zip.sha256
+          if-no-files-found: error
