@@ -50,6 +50,18 @@ No game files, game images or compiled game code belong in this repository. Ever
 
 `--game-dir` with an x86_64 `--so` ends with "not an AArch64 library": the json step only applies to the phone build.
 
+## ARM64 phone library
+
+`bb-recomp --boot boot-linked.bin --game-dir <game> --so libbbaot.so --target aarch64 --ndk <ndk> --jobs 2`:
+same units and coverage as the x86-64 build (175,542 units, 0 lift failures, the same 2 `VPCMPISTRX` units).
+`libbbaot.so` 193 MB (.text 160 MB), wall time 3,177 s, peak RSS 4.95 GB; `libbbaot.json` written
+(CUSA07439, 01.03, ABI version 2, image hash f11983fb559dbe48). The phone build needs about 5 GB of RAM at 2 jobs.
+
+The NDK here was a stand-in: the NDK r29 sysroot headers, `sysroot/usr/lib/aarch64-linux-android/30` and
+`libclang_rt.builtins-aarch64-android.a` copied from the real NDK, laid out under
+`toolchains/llvm/prebuilt/linux-x86_64/`, with `bin/clang` a wrapper that runs LLVM 23's clang with
+`--sysroot=<that sysroot>` and `bin/ld.lld` running LLVM 23's lld. A full NDK r29 (`fetch-ndk.sh`) is the normal setup.
+
 ## Building with LLVM 23
 
 The LLVM release's CMake files need a static zstd (`-DBB_RECOMP_DEPS_PREFIX=<prefix with libzstd.a>`), and FEX must be
@@ -70,7 +82,8 @@ The rest go to the host runtime: libSceGnmDriver 110, libkernel 81, libSceNet 35
 
 ## Next
 
-1. `--so` for aarch64 with `--game-dir` (libbbaot.so + libbbaot.json for the phone): needs NDK r29.
+1. The Android app: a DS3 fork of Bloodborne-Android (runtime, renderer, frontend) that loads this library.
+   Test device: AYN Thor (Snapdragon 8 Gen 2, Adreno 740), the device Bloodborne-Android was measured on.
 2. Confirm the lift base: the relocated-constant count must be the same with a fallback base (0x3d00000000).
 3. `VPCMPISTRX` (SSE4.2 pcmpistri/pcmpistrm, 2 units): lower it, or find the units and check whether they run.
 4. Still Bloodborne-specific: the variant/hook tables in `variants/` (Bloodborne patches, Hunter's Atlas, BBSC),
