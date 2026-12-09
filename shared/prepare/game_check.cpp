@@ -26,12 +26,6 @@ struct GameProfile {
     std::vector<KnownImage> rejected;
 };
 const GameProfile PROFILES[] = {
-    {"Bloodborne",
-     {"CUSA00900", "CUSA00207", "CUSA00208", "CUSA00299", "CUSA01363", "CUSA03179", "CUSA03173", "CUSA03014",
-      "CUSA03023"},
-     "01.09",
-     "071df19c8880086d97182dbc057bc8cb37badaca57d9112683836b24a0444c0a",
-     {{"bbc91f4dff6bc3118b039464289e39878a8fdfc802a07fab9d5fe84d935a676f", "patched_eboot"}}},
     // Dark Souls III: The Fire Fades Edition (EU, EP0700-CUSA07439), update 01.03.
     {"Dark Souls III",
      {"CUSA07439"},
@@ -122,6 +116,9 @@ bool any_broken(const std::string& dir, bool* unreadable) {
 
 bool is_supported_title(const std::string& title_id) { return profile_for_title(title_id) != nullptr; }
 
+const char* supported_version() { return PROFILES[0].version; }
+const char* supported_title_example() { return PROFILES[0].titles[0]; }
+
 std::string supported_game_name(const std::string& title_id) {
     const GameProfile* p = profile_for_title(title_id);
     return p ? p->name : "";
@@ -178,9 +175,8 @@ std::string game_explain(const Problem& p) {
         return found + " param.sfo is from " + v + " but eboot.bin is not: copy eboot.bin from a clean dump of the " + v +
                " update into the game folder, replacing the old one.";
     if (k == "patched_eboot")
-        return found + " This eboot.bin has the 60 fps patch by Lance McDonald applied to it, which crashes the game "
-                       "when the gestures menu opens (bbport has its own 60 fps): copy eboot.bin from a clean dump of "
-                       "the " + v + " update into the game folder, replacing this one.";
+        return found + " This eboot.bin is a patched one: copy eboot.bin from a clean dump of the " + v +
+               " update into the game folder, replacing this one.";
     if (k == "other_title")
         return found + " This is not a supported game release. Supported: " + supported_list() + ".";
     if (k == "unreadable")

@@ -2,7 +2,8 @@
 # Dark Souls III (ds3 branch)
 
 This fork of the Bloodborne Android Rebuild Tool (by ducvd89, https://github.com/ducvd89/Bloodborne-android-rebuild-tool)
-is being adapted to Dark Souls III. It is a modified version and not an official release of that project.
+is a dedicated Dark Souls III tool (working name "DS3 Android Rebuild Tool"). It is a modified version and not an
+official release of that project; it supports Dark Souls III only.
 
 No game files, game images or compiled game code belong in this repository. Everything is built from the user's own dump.
 
@@ -19,8 +20,8 @@ No game files, game images or compiled game code belong in this repository. Ever
 
 ## What works so far
 
-- **Game check** (`shared/prepare/game_check.cpp`): one profile per game (title IDs, version, image hash, rejected
-  images). Bloodborne's profile is unchanged.
+- **Game check** (`shared/prepare/game_check.cpp`): Dark Souls III only (title ID, version, image hash, rejected
+  images). The PKG step (`src/pkgs.cpp`) and the player/GUI text ask for DS3 01.03.
 - **bb-prepare** builds the DS3 image with no DS3-specific code:
   `DARK SOULS III | entry=0xa0 | image=80,346,056 bytes`, 777 imported symbols, 228,614 relocations,
   46 required modules; libc.prx at image +0x4ca0000, libSceFios2.prx at +0x4da0000; 247 native bindings,
@@ -32,6 +33,28 @@ No game files, game images or compiled game code belong in this repository. Ever
 - **Lift base**: `ds3/basecheck.py` finds no `movabs` immediates of DS3 inside the window of the default base
   0x2b00000000 or the fallbacks (0x3d.., 0x47..). This is a byte-pattern estimate; the LLVM lowering's relocated-constant
   count is the real check (docs/NATIVE_CPU.md, "The lift base").
+
+## x86-64 test library (first full compile)
+
+`bb-recomp --boot boot-linked.bin --game-dir <game> --so libbbaot.so --target x86_64 --jobs 2` with LLVM 23.1.3,
+2 cores, 7 GB RAM:
+
+| | |
+|---|---|
+| functions / units | 143,667 (44.8 MB) / 175,542, **lift failures 0** |
+| discovery | 152 functions outside every FDE; 1,138 landing pads in 254 functions; setjmp import handled |
+| indirect jumps | 15,823: 3 jump tables lowered as switch, 3,637 table-like unresolved (granular entries: 2,304 functions, 29,059 units) |
+| relocated constants | 2,355,048 (base 0x2b00000000) |
+| unsupported ops | `VPCMPISTRX` in 2 units (3 trap sites): they stop the game if reached |
+| output | `libbbaot.so` 257 MB (.text 208 MB), wall time 2,387 s, peak RSS 2.1 GB |
+
+`--game-dir` with an x86_64 `--so` ends with "not an AArch64 library": the json step only applies to the phone build.
+
+## Building with LLVM 23
+
+The LLVM release's CMake files need a static zstd (`-DBB_RECOMP_DEPS_PREFIX=<prefix with libzstd.a>`), and FEX must be
+built with that clang: `-DBB_RECOMP_CC=<llvm>/bin/clang -DBB_RECOMP_CXX=<llvm>/bin/clang++` (clang 18 rejects
+`__builtin_cpu_supports("sha")` in `src/sha256.cpp`). The phone build also needs NDK r29 (`fetch-ndk.sh`).
 
 ## Front-end-only build
 
@@ -47,9 +70,9 @@ The rest go to the host runtime: libSceGnmDriver 110, libkernel 81, libSceNet 35
 
 ## Next
 
-1. Full build with LLVM 23 (`fetch-deps.sh`): census, then `--so` for x86_64 (PC test build) and aarch64.
-2. Confirm the relocated-constant count for the lift base.
-3. Still Bloodborne-specific: player-mode text (`src/player.cpp`, `src/gui.cpp`), the PKG step's expected folder
-   name, the variant/hook tables in `variants/` (Bloodborne patches, Hunter's Atlas, BBSC), and the name and branding
-   (ADDITIONAL_TERMS.md requires a different name for a modified version that is redistributed).
+1. `--so` for aarch64 with `--game-dir` (libbbaot.so + libbbaot.json for the phone): needs NDK r29.
+2. Confirm the lift base: the relocated-constant count must be the same with a fallback base (0x3d00000000).
+3. `VPCMPISTRX` (SSE4.2 pcmpistri/pcmpistrm, 2 units): lower it, or find the units and check whether they run.
+4. Still Bloodborne-specific: the variant/hook tables in `variants/` (Bloodborne patches, Hunter's Atlas, BBSC),
+   the binary name `bb-recomp`, and the final product name and branding.
 4. Runtime (Bloodborne-Android side): native replacements for the imports above; online libraries can report offline.

@@ -168,7 +168,7 @@ bool findPkgs(const std::string& dir, PkgSet& set, std::string& err) {
     if (e.is_regular_file(ec) && lower(utf8(e.path().extension())) == ".pkg") files.push_back(utf8(e.path()));
   std::sort(files.begin(), files.end());
   if (files.empty()) {
-    err = "There are no .pkg files in " + dir + ". Put Bloodborne's base game PKG and its 1.09 update PKG in that folder.";
+    err = "There are no .pkg files in " + dir + ". Put Dark Souls III's base game PKG and its " + std::string(supported_version()) + " update PKG in that folder.";
     return false;
   }
   std::vector<PkgInfo> bases, updates;
@@ -176,12 +176,12 @@ bool findPkgs(const std::string& dir, PkgSet& set, std::string& err) {
     PkgInfo info; std::string e;
     std::string name = utf8(fromUtf8(f).filename());
     if (!readPkgHeader(f, info, e)) { err = name + ": " + e; return false; }
-    if (!is_supported_title(info.titleId)) { err = name + " is for " + info.titleId + ", which isn't a supported release (Bloodborne or Dark Souls III). The folder must hold only one game's PKG and its update."; return false; }
+    if (!is_supported_title(info.titleId)) { err = name + " is for " + info.titleId + ", which isn't a Dark Souls III release this tool supports. The folder must hold only Dark Souls III's game PKG and its update."; return false; }
     if (info.category == "gd") bases.push_back(info);
     else if (info.category == "gp") updates.push_back(info);
     else { err = name + " is " + (info.category.empty() ? "unknown" : info.category) + " content; only the game (gd) and its update (gp) can be used. Take other PKGs out of the folder."; return false; }
   }
-  if (bases.empty()) { err = "The base game PKG is missing: only update PKGs were found in " + dir + ". Add the Bloodborne game PKG (the big one)."; return false; }
+  if (bases.empty()) { err = "The base game PKG is missing: only update PKGs were found in " + dir + ". Add the Dark Souls III game PKG (the big one)."; return false; }
   if (bases.size() > 1) { err = "Two base game PKGs were found (" + bases[0].file + ", " + bases[1].file + "). Keep only one."; return false; }
   std::sort(updates.begin(), updates.end(), [](const PkgInfo& a, const PkgInfo& b) { return versionKey(a.appVer) < versionKey(b.appVer); });
   for (size_t i = 1; i < updates.size(); ++i)
@@ -190,13 +190,14 @@ bool findPkgs(const std::string& dir, PkgSet& set, std::string& err) {
   for (auto& u : updates)
     if (versionKey(u.appVer) < versionKey(bases[0].appVer)) {
       err = u.file + " is the update to version " + u.appVer + ", older than the base game " + bases[0].file + " (version " + bases[0].appVer +
-            "). Use the update PKG for 1.09 that belongs to this game.";
+            "). Use the update PKG for " + std::string(supported_version()) + " that belongs to this game.";
       return false;
     }
   int newest = versionKey(updates.empty() ? bases[0].appVer : updates.back().appVer);
-  if (newest != versionKey("01.09")) {
+  const std::string want = supported_version();
+  if (newest != versionKey(want)) {
     err = std::string("The newest PKG is version ") + (updates.empty() ? bases[0].appVer : updates.back().appVer) +
-          "; bbport runs Bloodborne 1.09. Add the 1.09 update PKG (the update PKG for " + bases[0].titleId + ") to the folder.";
+          "; this tool builds Dark Souls III " + want + ". Add the " + want + " update PKG (the update PKG for " + bases[0].titleId + ") to the folder.";
     return false;
   }
   set.titleId = bases[0].titleId; set.base = bases[0]; set.updates = updates;

@@ -37,7 +37,7 @@ extern const char* const kTermsText;    // ... and from ADDITIONAL_TERMS.md
 namespace {
 namespace fs = std::filesystem;
 
-constexpr const char* kTitle = "Bloodborne Android Rebuild Tool";
+constexpr const char* kTitle = "DS3 Android Rebuild Tool";  // working name; a modified version must not use the original name (ADDITIONAL_TERMS.md)
 constexpr const char* kRepo = "https://github.com/ducvd89/Bloodborne-android-rebuild-tool";
 constexpr const char* kDocs = "https://github.com/ducvd89/Bloodborne-android-rebuild-tool#readme";
 
@@ -187,6 +187,8 @@ void aboutWindow() {
   if (ImGui::BeginPopupModal("About", &g_aboutOpen, ImGuiWindowFlags_NoSavedSettings)) {
     ImGui::TextColored(ImVec4(0.776f, 0.678f, 0.463f, 1.f), "%s", kTitle);
     ImGui::TextWrapped("Version %s, (c) ducvd89, GPL-3.0-or-later.", BBR_VERSION_TEXT);
+    ImGui::TextWrapped("Modified version for Dark Souls III (github.com/kvse/3), based on the Bloodborne Android Rebuild Tool by ducvd89. "
+                       "It is not the original program or an official release of it.");
     ImGui::TextWrapped("This is free software: if you paid for this, you were scammed.");
     ImGui::TextWrapped("Additional terms (GNU GPL section 7: attribution, marked modifications, no rights to the name) apply to the project's own code: see ADDITIONAL_TERMS.md in the source repository, and below.");
     ImGui::TextWrapped("Source code and downloads:");
@@ -249,8 +251,8 @@ void frame(SDL_Window* win) {
   ImGui::TextColored(ImVec4(0.776f, 0.678f, 0.463f, 1.f), "%s", kTitle);
   ImGui::SameLine(ImGui::GetWindowWidth() - ImGui::CalcTextSize("About").x - ImGui::GetStyle().FramePadding.x * 2 - ImGui::GetStyle().WindowPadding.x);
   if (ImGui::Button("About")) g_aboutOpen = true;
-  ImGui::TextWrapped(g_gameMode ? "Compiles your Bloodborne game's code for the native CPU: gives the \"aot\" folder to put next to the game's eboot.bin on your phone."
-                                : "Builds the folder to copy to your phone: your Bloodborne game (unpacked from your PKG files) with the game's code compiled for the native CPU.");
+  ImGui::TextWrapped(g_gameMode ? "Compiles your Dark Souls III game's code for the native CPU: gives the \"aot\" folder to put next to the game's eboot.bin on your phone."
+                                : "Builds the folder to copy to your phone: your Dark Souls III game (unpacked from your PKG files) with the game's code compiled for the native CPU.");
   ImGui::Separator();
 
   bool running, finished, failed, cancelled;
@@ -265,11 +267,11 @@ void frame(SDL_Window* win) {
 
   // Both sources stay on screen, each under its own radio button; the row of the source that is not chosen is grayed out.
   ImGui::BeginDisabled(running);
-  if (ImGui::RadioButton("From PKG files  (the folder with the base game PKG and the 1.09 update PKG)", !g_gameMode)) g_gameMode = false;
+  if (ImGui::RadioButton("From PKG files  (the folder with the base game PKG and the 01.03 update PKG)", !g_gameMode)) g_gameMode = false;
   ImGui::EndDisabled();
   pathRow(nullptr, "##pkgs", g_pkgs, sizeof g_pkgs, 0, win, !running && !g_gameMode);
   ImGui::BeginDisabled(running);
-  if (ImGui::RadioButton("From an extracted game  (the folder with eboot.bin, sce_module and sce_sys, update 1.09 merged)", g_gameMode)) g_gameMode = true;
+  if (ImGui::RadioButton("From an extracted game  (the folder with eboot.bin, sce_module and sce_sys, update 01.03 merged)", g_gameMode)) g_gameMode = true;
   ImGui::EndDisabled();
   pathRow(nullptr, "##game", g_game, sizeof g_game, 2, win, !running && g_gameMode, true);
   pathRow("Output folder  (everything the phone needs goes into it)", "##out", g_out, sizeof g_out, 1, win, !running);
@@ -337,9 +339,9 @@ int guiMain(int argc, char** argv) {
   if (g_out[0] == 0) {
     const char* home = getenv("HOME"); if (!home) home = getenv("USERPROFILE");
 #ifdef _WIN32
-    if (home) snprintf(g_out, sizeof g_out, "%s\\Bloodborne-for-phone", home);
+    if (home) snprintf(g_out, sizeof g_out, "%s\\DS3-for-phone", home);
 #else
-    if (home) snprintf(g_out, sizeof g_out, "%s/Bloodborne-for-phone", home);
+    if (home) snprintf(g_out, sizeof g_out, "%s/DS3-for-phone", home);
 #endif
   }
   SDL_SetHint(SDL_HINT_APP_NAME, kTitle);

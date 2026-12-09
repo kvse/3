@@ -102,16 +102,16 @@ void hookProgress(uint64_t done, uint64_t total) {
 }
 
 void playerUsage() {
-  fputs("bb-recomp: builds everything the phone needs for the native CPU from your own copy of Bloodborne.\n"
+  fputs("bb-recomp: builds everything the phone needs for the native CPU from your own copy of Dark Souls III.\n"
         "\n"
         "  bb-recomp --pkgs <folder with the game's PKG files> --out <output folder>\n"
         "  bb-recomp --game <extracted game folder or its eboot.bin> [--out <dir>]     (an already extracted dump: only <dir>/aot/libbbaot.so and .json are written)\n"
         "\n"
-        "  --pkgs <dir>       a folder holding Bloodborne's base game PKG and its update PKG(s) (1.09). They are unpacked, merged and\n"
-        "                     compiled. The output folder then holds the game folder (CUSA03173, as the app expects it) with aot/ inside\n"
+        "  --pkgs <dir>       a folder holding Dark Souls III's base game PKG and its update PKG(s) (01.03). They are unpacked, merged and\n"
+        "                     compiled. The output folder then holds the game folder (CUSA07439, as the app expects it) with aot/ inside\n"
         "                     and a README.txt: copy it to the phone and choose it as the game folder in the app\n"
-        "  --game <dir>       (or the path of its eboot.bin) the PS4 dump of Bloodborne with update 1.09 merged in: the folder that holds eboot.bin, sce_module/\n"
-        "                     and sce_sys/ (e.g. CUSA03173). Nothing in it is changed\n"
+        "  --game <dir>       (or the path of its eboot.bin) the PS4 dump of Dark Souls III with update 01.03 merged in: the folder that holds eboot.bin, sce_module/\n"
+        "                     and sce_sys/ (e.g. CUSA07439). Nothing in it is changed\n"
         "  --out <dir>        the output folder (default: ./bb-recomp-out)\n"
         "  --pkg-tool <file>  ps4-pkg-tool (default: next to this program)\n"
         "  --machine          progress lines for the GUI\n"
@@ -222,7 +222,7 @@ int playerMain(int argc, char** argv) {
   setvbuf(stdout, nullptr, _IOLBF, 0);
 
   const auto t0 = clk::now();
-  printf("bb-recomp %s (LLVM %s): builds what the phone needs for the native CPU, from your own copy of Bloodborne.\n", BBR_TOOL_VERSION, LLVM_VERSION_STRING);
+  printf("bb-recomp %s (LLVM %s): builds what the phone needs for the native CPU, from your own copy of Dark Souls III.\n", BBR_TOOL_VERSION, LLVM_VERSION_STRING);
   printf("The result is derived from your game: keep it for yourself and never share it.\n");
 
   std::error_code ec;
@@ -280,8 +280,8 @@ int playerMain(int argc, char** argv) {
     for (auto& e : fs::directory_iterator(game, ec))
       if (e.is_directory() && fs::is_regular_file(e.path() / "eboot.bin")) hint += "  " + e.path().string() + "\n";
     cleanup();
-    die("this does not look like a Bloodborne game folder. Missing in " + game.string() + ":\n" + missing +
-        (hint.empty() ? std::string("Pass the folder that contains eboot.bin, sce_module and sce_sys (for example CUSA03173), with the 1.09 update merged in.")
+    die("this does not look like a Dark Souls III game folder. Missing in " + game.string() + ":\n" + missing +
+        (hint.empty() ? std::string("Pass the folder that contains eboot.bin, sce_module and sce_sys (for example CUSA07439), with the 01.03 update merged in.")
                       : "Did you mean one of these?\n" + hint));
   }
   GameMeta meta;
@@ -298,7 +298,7 @@ int playerMain(int argc, char** argv) {
     std::string text = err;
     const std::string kCheck = "prepare.GameCheckError: ";
     if (text.rfind(kCheck, 0) == 0)
-      die("this game is not supported.\n  " + text.substr(kCheck.size()) + "\nbb-recomp compiles Bloodborne with the 1.09 update merged in (the same check the app makes).");
+      die("this game is not supported.\n  " + text.substr(kCheck.size()) + "\nbb-recomp compiles Dark Souls III with the 01.03 update merged in (the same check the app makes).");
     die("the game files could not be read:\n  " + text + "\nThe PKGs or the dump may be damaged: get them again.");
   }
   const fs::path boot = data / "boot-linked.bin";
@@ -392,15 +392,15 @@ int playerMain(int argc, char** argv) {
   }
   if (fromPkgs) {
     std::ofstream o(out / "README.txt", std::ios::binary);
-    o << "Bloodborne for Android: the game folder, ready for the app\n"
+    o << "Dark Souls III for Android: the game folder, ready for the app\n"
          "==========================================================\n\n"
          "What is in here\n"
-         "  " << game.filename().string() << "/    Bloodborne " << version << " (" << title << "), unpacked from your PKG files, in the layout the app expects\n"
+         "  " << game.filename().string() << "/    Dark Souls III " << version << " (" << title << "), unpacked from your PKG files, in the layout the app expects\n"
          "  " << game.filename().string() << "/aot/libbbaot.so and libbbaot.json   the game's code compiled for your phone (the native CPU)\n\n"
          "What to do\n"
          "  1. Copy the folder \"" << game.filename().string() << "\" to your phone's storage (internal storage or an SD card), for example into Download.\n"
          "     (Copying this whole folder, with this README, works too: the app finds the game folder inside.)\n"
-         "  2. In the Bloodborne app, choose that folder as the game folder (Menu > Game folder).\n"
+         "  2. In the Dark Souls III app, choose that folder as the game folder (Menu > Game folder).\n"
          "  3. The app copies aot/libbbaot.so into its own files and imports it by itself when the game starts (Menu > Native CPU shows the state).\n"
          "     It only copies again when the files change. Restart the game if it was already running.\n"
          "     (Game already installed on the phone? Copy only the \"aot\" folder, next to eboot.bin in the game folder there.)\n"
