@@ -1,0 +1,149 @@
+# Builds the ds3-native Rebuild Tool for Windows (bb-recomp.exe, cross-compiled with llvm-mingw by package-windows.sh)
+# and for Android (libbbrecomp.so, the phone build the app bundles: arm64/package-android.sh), and uploads both.
+# No game files are involved: the tool runs on the player's PC or phone against their own dump.
+# The first run of each job builds the parts of LLVM 23 the tool links (hours on a GitHub runner); they are cached.
+# The Android package is also published as the release "ds3-android-tool", which the app's build downloads.
+name: Rebuild Tool
+
+on:
+  push:
+    branches: [ds3]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: rebuild-tool-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    env:
+      BB_JOBS: "4"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost /usr/local/lib/android "$AGENT_TOOLSDIRECTORY/CodeQL" && df -h /
+
+      - name: Host packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build cmake python3 zstd xz-utils unzip curl
+
+      - name: Restore LLVM for mingw and the other dependencies
+        id: deps
+        uses: actions/cache/restore@v4
+        with:
+          path: .local-deps
+          key: win-deps-v1-${{ hashFiles('package-windows.sh', 'fetch-deps.sh', 'fetch-fex.sh', 'fetch-ndk.sh') }}
+          restore-keys: win-deps-v1-
+
+      - name: Build and package
+        run: |
+          mkdir -p out
+          ./package-windows.sh
+
+      - name: Trim and save the dependencies
+        if: always() && steps.deps.outputs.cache-hit != 'true'
+        run: |
+          # object files and downloads are not needed again: the libraries, headers and CMake files are
+          find .local-deps/llvm/build-mingw -name '*.o' -delete 2>/dev/null || true
+          rm -rf .local-deps/llvm/dl .local-deps/mingw/dl .local-deps/android/dl 2>/dev/null || true
+          du -sh .local-deps 2>/dev/null || true
+
+      - uses: actions/cache/save@v4
+        if: always() && steps.deps.outputs.cache-hit != 'true'
+        with:
+          path: .local-deps
+          key: win-deps-v1-${{ hashFiles('package-windows.sh', 'fetch-deps.sh', 'fetch-fex.sh', 'fetch-ndk.sh') }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ds3-native-rebuild-tool-windows
+          path: |
+            out/dist/bb-recomp-windows-x86_64.zip
+            out/dist/bb-recomp-windows-x86_64.zip.sha256
+          if-no-files-found: error
+
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    env:
+      BB_JOBS: "4"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost /usr/local/lib/android "$AGENT_TOOLSDIRECTORY/CodeQL" && df -h /
+
+      - name: Host packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build cmake python3 zstd xz-utils unzip curl file
+
+      - name: Restore LLVM for Android and the other dependencies
+        id: deps
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            .local-deps
+            out/recomp-fex
+          key: android-deps-v1-${{ hashFiles('arm64/build.sh', 'arm64/package-android.sh', 'fetch-deps.sh', 'fetch-fex.sh', 'fetch-ndk.sh') }}
+          restore-keys: android-deps-v1-
+
+      - name: Sources (NDK r29, LLVM 23.1.3, FEX)
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          ./fetch-ndk.sh
+          ./fetch-deps.sh > /dev/null
+          src=.local-deps/llvm/src/llvm-project-23.1.3.src
+          if [[ ! -d $src/llvm ]]; then
+            mkdir -p .local-deps/llvm/dl .local-deps/llvm/src
+            curl -fsSL --retry 3 -o .local-deps/llvm/dl/llvm-project-23.1.3.src.tar.xz \
+              https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.3/llvm-project-23.1.3.src.tar.xz
+            tar -xf .local-deps/llvm/dl/llvm-project-23.1.3.src.tar.xz -C .local-deps/llvm/src
+          fi
+          [[ -f out/recomp-fex/CMakeLists.txt ]] || ./fetch-fex.sh
+
+      - name: Build and package
+        run: |
+          BB_X86_DEPS=$PWD/.local-deps BB_FEX_TREE=$PWD/out/recomp-fex \
+          BB_NDK=$PWD/.local-deps/android/ndk/android-ndk-r29 arm64/package-android.sh
+
+      - name: Trim the dependencies
+        if: always() && steps.deps.outputs.cache-hit != 'true'
+        run: |
+          find .local-deps/llvm/build-android -name '*.o' -delete 2>/dev/null || true
+          rm -rf .local-deps/llvm/dl .local-deps/android/dl 2>/dev/null || true
+          du -sh .local-deps out/recomp-fex 2>/dev/null || true
+
+      - uses: actions/cache/save@v4
+        if: always() && steps.deps.outputs.cache-hit != 'true'
+        with:
+          path: |
+            .local-deps
+            out/recomp-fex
+          key: android-deps-v1-${{ hashFiles('arm64/build.sh', 'arm64/package-android.sh', 'fetch-deps.sh', 'fetch-fex.sh', 'fetch-ndk.sh') }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ds3-native-rebuild-tool-android
+          path: |
+            out/dist/bb-recomp-android-aarch64.tar.xz
+            out/dist/bb-recomp-android-aarch64.tar.xz.sha256
+          if-no-files-found: error
+
+      - name: Publish the release ds3-android-tool
+        if: github.ref == 'refs/heads/ds3'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=ds3-android-tool
+          gh release view "$tag" > /dev/null 2>&1 || gh release create "$tag" --target "$GITHUB_SHA" --title "ds3-native Rebuild Tool (Android)" \
+            --notes "The phone build of the ds3-native Rebuild Tool, rebuilt on every push to ds3. The ds3-native app bundles it."
+          gh release upload "$tag" out/dist/bb-recomp-android-aarch64.tar.xz out/dist/bb-recomp-android-aarch64.tar.xz.sha256 --clobber
