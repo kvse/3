@@ -37,7 +37,7 @@ extern const char* const kTermsText;    // ... and from ADDITIONAL_TERMS.md
 namespace {
 namespace fs = std::filesystem;
 
-constexpr const char* kTitle = "DS3 Android Rebuild Tool";  // working name; a modified version must not use the original name (ADDITIONAL_TERMS.md)
+constexpr const char* kTitle = "ds3-native Rebuild Tool";  // ds3-native name; a modified version must not use the original name (ADDITIONAL_TERMS.md)
 constexpr const char* kRepo = "https://github.com/ducvd89/Bloodborne-android-rebuild-tool";
 constexpr const char* kDocs = "https://github.com/ducvd89/Bloodborne-android-rebuild-tool#readme";
 

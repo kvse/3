@@ -2,7 +2,7 @@
 # Dark Souls III (ds3 branch)
 
 This fork of the Bloodborne Android Rebuild Tool (by ducvd89, https://github.com/ducvd89/Bloodborne-android-rebuild-tool)
-is a dedicated Dark Souls III tool (working name "DS3 Android Rebuild Tool"). It is a modified version and not an
+is the Rebuild Tool of ds3-native, the Dark Souls III port (title "ds3-native Rebuild Tool"). It is a modified version and not an
 official release of that project; it supports Dark Souls III only.
 
 No game files, game images or compiled game code belong in this repository. Everything is built from the user's own dump.
