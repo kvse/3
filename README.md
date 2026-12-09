@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-# Bloodborne Android Rebuild Tool
+# Some Rebuild Too
 
-The [Bloodborne Android port](https://github.com/ducvd89/Bloodborne-Android) runs the game only as **native ARM64 code**: the game's x86-64 code is recompiled ahead of
+Theruns the game only as **native ARM64 code**: the game's x86-64 code is recompiled ahead of
 time from **your own** copy of the game, once, into a file (`libbbaot.so`). This tool does that recompiling. You can run it in two places:
 
 - **on the phone**, inside the app (Bloodborne Android **2.1.0 Beta** or newer): no PC needed;
