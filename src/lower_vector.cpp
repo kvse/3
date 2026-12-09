@@ -129,6 +129,18 @@ bool Lower::emitVectorOp(Ref node, IR::IROp_Header* op) {
   };
 
   switch (op->Op) {
+  case OP_VPCMPISTRX: {
+    // ds3-native: PCMPISTRI/PCMPISTRM (DS3's libc.prx strncmp and strncpy). helpers/bbr_pcmpstr.c computes the IR op's
+    // value: IntRes2 in bits 0-15, [SF ZF CF OF] in bits 28-31.
+    auto* o = op->C<IROp_VPCMPISTRX>();
+    Value* l = B.CreateBitCast(A(o->LHS), V128);
+    Value* r = B.CreateBitCast(A(o->RHS), V128);
+    Value* res = B.CreateCall(m.helper("bbr_pcmpistrx", I64, {I64, I64, I64, I64, I64}),
+                              {B.CreateExtractElement(l, (uint64_t)0), B.CreateExtractElement(l, (uint64_t)1),
+                               B.CreateExtractElement(r, (uint64_t)0), B.CreateExtractElement(r, (uint64_t)1), c64(o->Control)});
+    def(node, res);
+    return true;
+  }
   case OP_VEXTRACTTOGPR: {
     auto* o = op->C<IROp_VExtractToGPR>();
     def(node, zx(B.CreateExtractElement(lanesI(A(o->Vector), 16, size), (uint64_t)o->Index)));

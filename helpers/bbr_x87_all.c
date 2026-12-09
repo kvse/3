@@ -11,6 +11,7 @@
 #define SOFTFLOAT_FAST_DIV64TO32 1
 #include "softfloat/bbr_rename.h"
 #include "bbr_x87.c"
+#include "bbr_pcmpstr.c"  // ds3-native: VPCMPISTRX
 #include "softfloat/extF80_roundToInt.c"
 #include "softfloat/extF80_to_f32.c"
 #include "softfloat/extF80_to_f64.c"
