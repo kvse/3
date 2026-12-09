@@ -40,17 +40,7 @@ BBR_NO_TARGET(X86)
 #endif
 #endif
 
-ProgressHooks g_progress;
-std::atomic<int> g_bbrStopSignal {0};
-namespace { std::mutex g_errMu; std::string g_lastError; }
-void bbrError(const char* fmt, ...) {
-  char b[2048];
-  va_list a; va_start(a, fmt); vsnprintf(b, sizeof b, fmt, a); va_end(a);
-  fprintf(stderr, "bb-recomp: %s\n", b);
-  std::lock_guard<std::mutex> g(g_errMu);
-  g_lastError = b;
-}
-std::string bbrLastError() { std::lock_guard<std::mutex> g(g_errMu); return g_lastError; }
+// g_progress, g_bbrStopSignal and bbrError/bbrLastError live in progress.cpp (ds3 fork: linked without LLVM too).
 
 namespace {
 #ifdef BBR_BUNDLED

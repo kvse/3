@@ -35,7 +35,7 @@ if(ANDROID)
 else()
   set(BBR_PTHREAD pthread)
 endif()
-set(BBR_COMMON "${BBR}/elf_image.cpp" "${BBR}/fde_scan.cpp" "${BBR}/lifter.cpp" "${BBR}/jumptable.cpp" "${BBR}/eh_frame.cpp" "${BBR}/discover.cpp" "${BBR}/variants.cpp")
+set(BBR_COMMON "${BBR}/elf_image.cpp" "${BBR}/fde_scan.cpp" "${BBR}/lifter.cpp" "${BBR}/jumptable.cpp" "${BBR}/eh_frame.cpp" "${BBR}/discover.cpp" "${BBR}/variants.cpp" "${BBR}/progress.cpp")
 set(BBR_JIT "${BBR}/jit_host.cpp")
 set(BBR_HELPERS "${BB_RECOMP_DIR}/helpers")
 # The x87 helpers (plain C, one translation unit) are linked into every tool: the in-process JIT of the test tools calls them

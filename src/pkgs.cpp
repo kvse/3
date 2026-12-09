@@ -176,7 +176,7 @@ bool findPkgs(const std::string& dir, PkgSet& set, std::string& err) {
     PkgInfo info; std::string e;
     std::string name = utf8(fromUtf8(f).filename());
     if (!readPkgHeader(f, info, e)) { err = name + ": " + e; return false; }
-    if (!is_supported_title(info.titleId)) { err = name + " is for " + info.titleId + ", which isn't a Bloodborne release bbport supports. The folder must hold only Bloodborne's game PKG and its update."; return false; }
+    if (!is_supported_title(info.titleId)) { err = name + " is for " + info.titleId + ", which isn't a supported release (Bloodborne or Dark Souls III). The folder must hold only one game's PKG and its update."; return false; }
     if (info.category == "gd") bases.push_back(info);
     else if (info.category == "gp") updates.push_back(info);
     else { err = name + " is " + (info.category.empty() ? "unknown" : info.category) + " content; only the game (gd) and its update (gp) can be used. Take other PKGs out of the folder."; return false; }

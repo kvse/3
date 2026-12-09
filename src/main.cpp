@@ -178,9 +178,10 @@ static int recompRun(int argc, char** argv) {
   uint64_t base = kDefaultLiftBase;  // see elf_image.h
   bool scanOnly = false, nice = true, dump = false, noSecondary = false, noDiscovery = false;
   CensusOptions co;
+  bool shardsSet = false, jobsSet = false;  // ds3 fork: declared outside the LLVM block so a front-end-only build compiles
+  (void)shardsSet; (void)jobsSet;
 #ifdef BB_RECOMP_LLVM
   CompileOptions cc;
-  bool shardsSet = false, jobsSet = false;
   cc.statsPath = "out/recomp/compile.txt";
   cc.bundleDir = bundleDirDefault();
 #endif
