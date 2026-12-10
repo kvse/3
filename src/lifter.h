@@ -50,6 +50,7 @@ const char* statusName(LiftStatus s);
 struct FuncResult {
   LiftStatus status = LiftStatus::Failed;
   uint32_t insts = 0;            // x86 instructions lifted
+  uint32_t entryRelifts = 0;     // ds3-native: entry unit lifted again after the units that resolved its table jumps
   uint32_t blocks = 0;           // IR code blocks
   uint32_t irOps = 0;            // IR ops, all blocks (CodeBlock nodes included)
   uint64_t coveredBytes = 0;     // bytes of the function inside decoded blocks

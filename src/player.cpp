@@ -246,8 +246,8 @@ std::string startRunLog(const fs::path& dir) {
 }
 
 int playerMain(int argc, char** argv) {
-  std::string gameArg, pkgsArg, outArg = "bb-recomp-out", variantsArg, jobs, memFraction, toolArg, extraArg;
-  bool keepWork = false, noVariants = false;
+  std::string gameArg, pkgsArg, outArg = "bb-recomp-out", variantsArg, jobs, memFraction, toolArg, extraArg, shards = "256";
+  bool keepWork = false, noVariants = false, fresh = false;
   std::string checkOnly;
   for (int i = 1; i < argc; ++i) {
     auto is = [&](const char* s) { return !strcmp(argv[i], s); };
@@ -261,6 +261,8 @@ int playerMain(int argc, char** argv) {
     else if (is("--extra-entries")) extraArg = arg();
     else if (is("--no-variants")) noVariants = true;
     else if (is("--keep-work")) keepWork = true;
+    else if (is("--fresh")) fresh = true;
+    else if (is("--shards")) shards = arg();
     else if (is("--pkg-tool")) toolArg = arg();
     else if (is("--machine")) g_machine = true;
     else if (is("--check-pkg")) checkOnly = arg();
@@ -298,10 +300,30 @@ int playerMain(int argc, char** argv) {
   printf("The result is derived from your game: keep it for yourself and never share it.\n");
   if (!logPath.empty()) printf("Log: %s\n", logPath.c_str());
   fs::path work = out / ".bbwork";
-  fs::remove_all(work, ec);
+  // ds3-native: the compiled shards (libbbaot.so.NNN.o and their .stat keys) stay in the work folder between runs: the next build
+  // (--resume, a fixed shard count) compiles only the shards whose inputs changed. Everything else there is made again each run.
+  // --fresh starts from nothing.
+  const auto isShard = [](const std::string& n) {
+    return n.rfind("libbbaot.so.", 0) == 0 && (n.size() > 2 && (n.compare(n.size() - 2, 2, ".o") == 0 || (n.size() > 7 && n.compare(n.size() - 7, 7, ".o.stat") == 0)));
+  };
+  const auto clearWork = [&](bool keepShards) {
+    std::error_code e2;
+    if (!keepShards) { fs::remove_all(work, e2); return; }
+    for (auto it = fs::directory_iterator(work, e2); !e2 && it != fs::directory_iterator(); it.increment(e2))
+      if (!isShard(it->path().filename().string())) { std::error_code e3; fs::remove_all(it->path(), e3); }
+  };
+  size_t cachedShards = 0;
+  if (fresh) clearWork(false);
+  else if (fs::is_directory(work)) {
+    clearWork(true);
+    for (auto it = fs::directory_iterator(work, ec); !ec && it != fs::directory_iterator(); it.increment(ec))
+      if (it->path().extension() == ".stat") ++cachedShards;
+    ec.clear();
+  }
   fs::create_directories(work, ec);
   if (!fs::is_directory(work)) die("cannot create the work folder " + work.string());
-  auto cleanup = [&] { if (!keepWork) { std::error_code e2; fs::current_path(out, e2); fs::remove_all(work, e2); } };
+  if (cachedShards) printf("Cache: %zu compiled pieces from an earlier build in %s (only changed pieces are compiled again; --fresh: start over)\n", cachedShards, work.string().c_str());
+  auto cleanup = [&] { if (!keepWork) { std::error_code e2; fs::current_path(out, e2); clearWork(true); } };
   std::string err;
 
   fs::path game;
@@ -388,6 +410,7 @@ int playerMain(int argc, char** argv) {
   std::vector<std::string> args = {"bb-recomp", "--boot", boot.string(), "--elf", elf.string(), "--prx-dir", (game / "sce_module").string(),
                                    "--so", "libbbaot.so", "--stats", (work / "compile.txt").string(), "-O1"};
   if (!jobs.empty()) { args.push_back("--jobs"); args.push_back(jobs); }
+  args.push_back("--resume"); args.push_back("--shards"); args.push_back(shards);
   if (!memFraction.empty()) { args.push_back("--mem-fraction"); args.push_back(memFraction); }
   if (!extraArg.empty()) {  // the compile runs inside the work folder: an absolute path, checked now
     std::error_code xec;

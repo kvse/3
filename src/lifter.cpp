@@ -713,6 +713,7 @@ void Lifter::lift(const Func& f, FuncResult& r, std::vector<uint32_t>* opCounts,
     }
   };
   std::set<uint64_t> claimed; // granular functions: instruction boundaries already given to a unit
+  bool deferEntry = false;    // the entry unit is lifted again after the other units (a table jump only they resolved)
   tl_valErr.clear();
   sigjmp_buf jb;
   tl_jmp = &jb;
@@ -763,7 +764,14 @@ void Lifter::lift(const Func& f, FuncResult& r, std::vector<uint32_t>* opCounts,
     } else {
       r.status = g.reason.empty() ? LiftStatus::Clean : LiftStatus::Partial;
       r.reason = g.reason;
-      account(lo, false, g);
+      // ds3-native: a table jump the entry unit could not resolve may be resolved by a later unit of the function (the paths
+      // that meet before the jump hide the table's lea from the entry unit, not from a unit entered past them; the cache below
+      // only carries results forward). Such an entry unit is lifted again after the others, with their results: lowered as
+      // dispatch, a case no unit starts at stopped the game (DS3 +0xb8ce5c, a case of the switch at +0xb8cccb, loading a save).
+      for (auto& j : g.jumps)
+        if (j.targets.empty() && (j.why == jt::Why::NoBase || j.why == jt::Why::NoLoad || j.why == jt::Why::NoBound || j.why == jt::Why::BadTable))
+          deferEntry = true;
+      if (!deferEntry) account(lo, false, g);
       noteJumps(g);
       retSites.insert(retSites.end(), g.retSites.begin(), g.retSites.end());
       outTargets.insert(outTargets.end(), g.outTargets.begin(), g.outTargets.end());
@@ -844,6 +852,12 @@ void Lifter::lift(const Func& f, FuncResult& r, std::vector<uint32_t>* opCounts,
           for (uint64_t rs : g3.retSites) if (queued.insert(rs).second) want.push_back({rs, 1});
         }
       }
+    }
+    if (deferEntry) {
+      Impl::Gen ge;
+      if (impl_->generate(lo, lo, hi, ge)) { account(lo, false, ge); noteJumps(ge); }
+      else account(lo, false, g); // not reached: the same unit lifted a moment ago (its IR is gone; an empty unit is better than none)
+      ++r.entryRelifts;
     }
     if (!tl_valErr.empty()) {
       std::string e = tl_valErr; for (auto& c : e) if (c == '\n') c = ' ';

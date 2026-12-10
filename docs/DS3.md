@@ -112,3 +112,13 @@ DS3's are in the read-only data after all code), so 3,523 of 3,637 table jumps w
 function bounding only inline tables: 97 granular functions, 104 weak jumps (101 unbounded, 3 without a lea),
 175,786 units (183,244 before; 146,940 without the 27,201 built-in case entries, which stay on until a game run
 confirms the switches).
+
+## Entry units lifted again; PC build cache (2026-12-09)
+
+Loading a save stopped at +0xb8ce5c: case 1 of the 11-case switch at +0xb8cccb (table at +0x409b0b4) in the function at
++0xb8c4e0. Its entry unit did not resolve the table (the paths that meet before the jump hide the table's lea at
++0xb8c8b9), the unit at +0xb8c91d did, and the cache of resolved jumps only carries results to later units: the entry unit
+lowered the jump as dispatch. An entry unit with an unresolved table-like jump is now lifted again after the other units.
+
+Player mode (the Windows tool) keeps the compiled shards in `<out>/.bbwork` between runs, with `--resume` and a fixed
+256 shards (the memory plan only lowers the jobs): a rebuild compiles the shards whose inputs changed. `--fresh` starts over.
