@@ -64,9 +64,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: ds3-native-rebuild-tool-windows
-          path: |
-            out/dist/bb-recomp-windows-x86_64.zip
-            out/dist/bb-recomp-windows-x86_64.zip.sha256
+          # The folder itself: GitHub zips every artifact, so a zip in it was a zip inside the download (one extraction now
+          # gives bb-recomp.exe). The release keeps bb-recomp-windows-x86_64.zip.
+          path: out/dist/ds3-native-Rebuild-Tool-windows-x86_64/
           if-no-files-found: error
 
   android:
