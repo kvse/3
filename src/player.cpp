@@ -179,6 +179,72 @@ int runPrepare(const std::string& game, const std::string& data, std::string& er
 }
 } // namespace
 
+// ---- the run log (ds3-native): stdout and stderr go through a pipe; a thread copies what comes to the console and to the file.
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#define BBR_PIPE(f) _pipe(f, 1 << 16, _O_BINARY)
+#define BBR_DUP _dup
+#define BBR_DUP2 _dup2
+#define BBR_READ _read
+#define BBR_WRITE _write
+#define BBR_CLOSE _close
+#else
+#include <unistd.h>
+#define BBR_PIPE(f) pipe(f)
+#define BBR_DUP dup
+#define BBR_DUP2 dup2
+#define BBR_READ read
+#define BBR_WRITE write
+#define BBR_CLOSE close
+#endif
+namespace {
+struct RunLog {
+  int console = -1, consoleErr = -1, pipeWrite = -1, pipeRead = -1;
+  FILE* file = nullptr;
+  std::thread copier;
+};
+RunLog g_runLog;
+void stopRunLog() {
+  RunLog& r = g_runLog;
+  if (!r.file) return;
+  fflush(stdout); fflush(stderr);
+  BBR_DUP2(r.console, 1); BBR_DUP2(r.consoleErr, 2); // the pipe's last write ends close: the copier reads to the end
+  BBR_CLOSE(r.pipeWrite);
+  if (r.copier.joinable()) r.copier.join();
+  fclose(r.file); r.file = nullptr;
+}
+}  // namespace
+
+std::string startRunLog(const fs::path& dir) {
+  std::error_code ec;
+  fs::create_directories(dir, ec);
+  const std::time_t now = std::time(nullptr);
+  char stamp[32]; std::strftime(stamp, sizeof stamp, "%Y%m%d-%H%M%S", std::localtime(&now));
+  const fs::path path = dir / (std::string("bb-recomp-") + stamp + ".log");
+  RunLog& r = g_runLog;
+  r.file = fopen(path.string().c_str(), "wb");
+  int fds[2];
+  if (!r.file || BBR_PIPE(fds) != 0) { if (r.file) fclose(r.file); r.file = nullptr; return std::string(); }
+  fflush(stdout); fflush(stderr);
+  r.console = BBR_DUP(1); r.consoleErr = BBR_DUP(2); r.pipeRead = fds[0]; r.pipeWrite = fds[1];
+  BBR_DUP2(r.pipeWrite, 1); BBR_DUP2(r.pipeWrite, 2);
+  setvbuf(stderr, nullptr, _IONBF, 0);
+  r.copier = std::thread([] {
+    RunLog& q = g_runLog;
+    char b[8192];
+    for (;;) {
+      const int n = (int)BBR_READ(q.pipeRead, b, sizeof b);
+      if (n <= 0) break;
+      (void)!BBR_WRITE(q.console, b, (unsigned)n);
+      fwrite(b, 1, (size_t)n, q.file); fflush(q.file);
+    }
+    BBR_CLOSE(q.pipeRead);
+  });
+  std::atexit(stopRunLog);
+  return path.string();
+}
+
 int playerMain(int argc, char** argv) {
   std::string gameArg, pkgsArg, outArg = "bb-recomp-out", variantsArg, jobs, memFraction, toolArg, extraArg;
   bool keepWork = false, noVariants = false;
@@ -222,13 +288,15 @@ int playerMain(int argc, char** argv) {
   setvbuf(stdout, nullptr, _IOLBF, 0);
 
   const auto t0 = clk::now();
-  printf("bb-recomp %s (LLVM %s): builds what the phone needs for the native CPU, from your own copy of Dark Souls III.\n", BBR_TOOL_VERSION, LLVM_VERSION_STRING);
-  printf("The result is derived from your game: keep it for yourself and never share it.\n");
-
   std::error_code ec;
   fs::path out = fs::absolute(outArg, ec);
   fs::create_directories(out, ec);
   if (!fs::is_directory(out)) die("cannot create the output folder " + out.string());
+  // ds3-native: everything this run prints (the console's text and the errors) also goes to <out>/logs/bb-recomp-<date>-<time>.log.
+  const std::string logPath = startRunLog(out / "logs");
+  printf("bb-recomp %s (LLVM %s): builds what the phone needs for the native CPU, from your own copy of Dark Souls III.\n", BBR_TOOL_VERSION, LLVM_VERSION_STRING);
+  printf("The result is derived from your game: keep it for yourself and never share it.\n");
+  if (!logPath.empty()) printf("Log: %s\n", logPath.c_str());
   fs::path work = out / ".bbwork";
   fs::remove_all(work, ec);
   fs::create_directories(work, ec);
@@ -359,8 +427,8 @@ int playerMain(int argc, char** argv) {
   const int rc = recompMain((int)args.size(), av.data());
   fflush(stdout);
   if (rc != 0) {
-    // ds3-native: the work folder goes with cleanup(): keep what explains the failure next to the output first.
-    const fs::path logOut = out / "bb-recomp-failed.log";
+    // ds3-native: the work folder goes with cleanup(): keep what explains the failure in the logs folder first.
+    const fs::path logOut = out / "logs" / "bb-recomp-failed.log";
     {
       std::ofstream o(logOut, std::ios::binary);
       o << "bb-recomp: the compile failed (code " << rc << ")\nlast error: " << bbrLastError() << "\n\n";

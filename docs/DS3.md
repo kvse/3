@@ -99,3 +99,6 @@ phone build that finished would have hooked unrelated DS3 instructions. The tool
 `--variants` on the DS3 01.03 image, and the packages ship an empty `variants/` (a `NONE` note, no
 `CATALOG_HASH`, so the app never calls a library outdated for its catalog). Player mode writes
 `bb-recomp-failed.log` next to the output when the compile fails.
+Every player-mode run writes its whole output (console text and errors) to
+`<out>/logs/bb-recomp-<date>-<time>.log`; a failed compile adds `logs/bb-recomp-failed.log` with the
+statistics file and the game-image step's errors.
