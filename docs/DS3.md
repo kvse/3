@@ -102,3 +102,13 @@ phone build that finished would have hooked unrelated DS3 instructions. The tool
 Every player-mode run writes its whole output (console text and errors) to
 `<out>/logs/bb-recomp-<date>-<time>.log`; a failed compile adds `logs/bb-recomp-failed.log` with the
 statistics file and the game-image step's errors.
+
+## Jump tables in .rodata (2026-12-09)
+
+The first full Windows build took 36 min on a Ryzen 5 9600X (10 jobs): 15,800 CPU-seconds, 93 % codegen, because
+2,304 functions were granular (29,286 units, 1.46 million dispatch-switch entries). The lifter found DS3's switch
+tables but stopped reading them at the end of the function (Bloodborne's tables sit inline after their function;
+DS3's are in the read-only data after all code), so 3,523 of 3,637 table jumps were "weak". With the end of the
+function bounding only inline tables: 97 granular functions, 104 weak jumps (101 unbounded, 3 without a lea),
+175,786 units (183,244 before; 146,940 without the 27,201 built-in case entries, which stay on until a game run
+confirms the switches).

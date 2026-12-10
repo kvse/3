@@ -171,7 +171,11 @@ std::vector<Jump> analyze(const std::vector<Ins>& ins, const Env& env) {
     // too large: `and idx, 31` for a table of 13 entries; the next object in .text follows the table), and at the
     // start of another table of the function (the next `lea base, [rip+T]` target above this one: a scan without a
     // bound would read the next table as more entries, against the wrong base) or at the end of the function.
-    uint64_t stop = env.hi;
+    // ds3-native: the end of the function bounds only a table inside it (inline in .text, Bloodborne's compiler). DS3 keeps its
+    // tables in the read-only data after all code: ending them at the function's end read no entry at all, and 3523 of its 3637
+    // table jumps went weak (granular functions, 1.46 million dispatch entries). The bound and the per-entry target check (a code
+    // address of this function) still end such a table.
+    uint64_t stop = (j.table >= env.lo && j.table < env.hi) ? env.hi : ~0ull;
     for (const Ins& l : ins)
       if (l.kind == K::Lea && l.src.k == Op::Mem && l.src.rip && l.src.base < 0 && l.dst.k == Op::Reg) {
         const uint64_t a = l.pc + l.size + l.src.imm;
