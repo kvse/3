@@ -89,3 +89,13 @@ The rest go to the host runtime: libSceGnmDriver 110, libkernel 81, libSceNet 35
 4. Still Bloodborne-specific: the variant/hook tables in `variants/` (Bloodborne patches, Hunter's Atlas, BBSC),
    the binary name `bb-recomp`, and the final product name and branding.
 4. Runtime (Bloodborne-Android side): native replacements for the imports above; online libraries can report offline.
+
+## Variant catalog (2026-12-09)
+
+`variants/*.txt` are Bloodborne's patch parts, BBSC and shim hooks: raw addresses and bytes of its code.
+The first Windows build of DS3 compiled all 88 shards in 30 minutes on a Ryzen 5 9600X (`--jobs 12`)
+and failed one second later in the variant compile (player mode: "the compile failed (code 1)"); a
+phone build that finished would have hooked unrelated DS3 instructions. The tool now ignores
+`--variants` on the DS3 01.03 image, and the packages ship an empty `variants/` (a `NONE` note, no
+`CATALOG_HASH`, so the app never calls a library outdated for its catalog). Player mode writes
+`bb-recomp-failed.log` next to the output when the compile fails.

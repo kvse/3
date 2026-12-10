@@ -358,7 +358,20 @@ int playerMain(int argc, char** argv) {
   av.push_back(nullptr);
   const int rc = recompMain((int)args.size(), av.data());
   fflush(stdout);
-  if (rc != 0) { cleanup(); die("the compile failed (code " + std::to_string(rc) + "); see the messages above."); }
+  if (rc != 0) {
+    // ds3-native: the work folder goes with cleanup(): keep what explains the failure next to the output first.
+    const fs::path logOut = out / "bb-recomp-failed.log";
+    {
+      std::ofstream o(logOut, std::ios::binary);
+      o << "bb-recomp: the compile failed (code " << rc << ")\nlast error: " << bbrLastError() << "\n\n";
+      for (const char* name : {"compile.txt", "prepare.err"}) {
+        std::ifstream in(work / name, std::ios::binary);
+        if (in) o << "---- " << name << "\n" << in.rdbuf() << "\n";
+      }
+    }
+    cleanup();
+    die("the compile failed (code " + std::to_string(rc) + "); see the messages above. They are saved in " + logOut.string());
+  }
   const double compileSecs = since(tc);
 
   // ---- verify ----
