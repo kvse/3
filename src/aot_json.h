@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The check of a finished libbbaot.so and its libbbaot.json (format 1), shared by player mode and the command line (--game-dir): the app verifies the .so against the json.
 #pragma once
+#include "elf_image.h"  // imageHashOfBoot
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -15,8 +16,6 @@ struct SoInfo {
 
 // Reads the .so (an AArch64 shared object: it is never loaded here); returns "" when it is a well-formed bb-recomp library, else what is wrong with it.
 std::string readSo(const std::string& path, uint64_t imageSize, SoInfo& out);
-// FNV-1a over the flat image of a boot-linked file (bbr_image_hash) and the image size.
-bool imageHashOfBoot(const std::string& boot, uint64_t& hash, uint64_t& imageSize);
 
 struct GameMeta { std::string titleId = "?", version = "?", title = "?", contentId = "?"; };
 // sce_sys/param.sfo of a game folder (TITLE_ID, APP_VER, TITLE, CONTENT_ID); "" when read, else the reason.

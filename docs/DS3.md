@@ -70,9 +70,10 @@ built with that clang: `-DBB_RECOMP_CC=<llvm>/bin/clang -DBB_RECOMP_CXX=<llvm>/b
 
 ## Front-end-only build
 
-`-DBB_RECOMP_LLVM=OFF -DBB_RECOMP_PLAYER=OFF` builds bb-recomp for scan, discovery and census without LLVM. Two fixes
-made that build link: `jobsSet`/`shardsSet` declared outside the LLVM block (`src/main.cpp`), and the progress hooks
-and error sink moved from `bundle.cpp` to `src/progress.cpp`.
+`-DBB_RECOMP_LLVM=OFF -DBB_RECOMP_PLAYER=OFF` builds bb-recomp for scan, discovery and census without LLVM. Three
+fixes made that build work: `jobsSet`/`shardsSet` declared outside the LLVM block (`src/main.cpp`), the progress hooks
+and error sink moved from `bundle.cpp` to `src/progress.cpp`, and `imageHashOfBoot` (the DS3 detection) moved from
+`aot_json.cpp` to `src/elf_image.cpp`, which every build compiles.
 
 ## Imports (the runtime's to-do list)
 
