@@ -367,12 +367,14 @@ static int recompRun(int argc, char** argv) {
   // that build: the lifter resolves few of them, and a jump into a case with no unit entry stops the game.
   uint64_t bootHash = 0, bootSize = 0;
   const bool isDs3 = !bootFile.empty() && imageHashOfBoot(bootFile, bootHash, bootSize) && bootHash == 0xf11983fb559dbe48ull;
+#ifdef BB_RECOMP_LLVM
   // ds3-native: the variant catalogs (patch parts, BBSC and shim hooks) are Bloodborne's: raw addresses and bytes of its code. On the DS3 image
   // they would patch and hook unrelated instructions, and the variant compile fails (Windows: "the compile failed (code 1)" after every shard).
   if (isDs3 && !cc.variantPaths.empty()) {
     printf("variant catalog: ignored (%s is Bloodborne's; Dark Souls III has none yet)\n", cc.variantPaths.front().c_str());
     cc.variantPaths.clear();
   }
+#endif
   if (!builtinEntriesOff && !noDiscovery) {
     if (isDs3) {
       for (uint32_t a : kDs3ExtraEntries0103) extraEntries.push_back(a);

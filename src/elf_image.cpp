@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "elf_image.h"
+#include <algorithm>
 #include <cerrno>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <fstream>
 #include <string>
 #ifdef _WIN32
 #include <windows.h>
@@ -205,5 +207,33 @@ bool ElfImage::loadBoot(const std::string& bootPath, const std::string& ebootElf
   uint64_t a = baseAddr & ~(Page - 1), e = (baseAddr + size + Page - 1) & ~(Page - 1);
   if (!mapFixed(a, e - a)) { err = mapError(a, e - a); mapFailed = true; return false; }
   memcpy((void*)baseAddr, file.data(), file.size());
+  return true;
+}
+
+// FNV-1a over the flat image of a boot-linked file: bbr_image_hash (compile.cpp fnv1a(img.file)). The boot file is
+// "BBPROBE5", 12 header words, the module table, bindings, segments, 128 bytes per import and 32 per relocation, then the image.
+bool imageHashOfBoot(const std::string& boot, uint64_t& hash, uint64_t& imageSize) {
+  std::ifstream in(boot, std::ios::binary);
+  if (!in) return false;
+  uint64_t w[14];
+  char magic[8]; in.read(magic, 8);
+  if (memcmp(magic, "BBPROBE5", 8)) return false;
+  in.read((char*)w, 12 * 8); // size entry ns nr ni caps procparam tls[4] mc
+  const uint64_t size = w[0], ns = w[2], nr = w[3], ni = w[4], mc = w[11];
+  in.seekg((std::streamoff)(8 + 12 * 8 + mc * 7 * 8));
+  uint64_t nb; in.read((char*)&nb, 8);
+  const uint64_t skip = nb * 24 + ns * 24 + ni * 128 + nr * 32;
+  in.seekg((std::streamoff)skip, std::ios::cur);
+  std::vector<char> buf(1 << 20);
+  uint64_t h = 1469598103934665603ull, left = size;
+  while (left && in) {
+    in.read(buf.data(), (std::streamsize)std::min<uint64_t>(left, buf.size()));
+    const size_t n = (size_t)in.gcount();
+    if (!n) break;
+    for (size_t i = 0; i < n; ++i) { h ^= (uint8_t)buf[i]; h *= 1099511628211ull; }
+    left -= n;
+  }
+  if (left) return false;
+  hash = h; imageSize = size;
   return true;
 }

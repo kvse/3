@@ -78,3 +78,6 @@ struct ElfImage {
   // Bytes of the file for a vaddr (inside a PT_LOAD), or nullptr.
   const uint8_t* fileBytes(uint64_t vaddr, uint64_t len) const;
 };
+
+// FNV-1a over the flat image of a boot-linked file (bbr_image_hash) and the image size.
+bool imageHashOfBoot(const std::string& boot, uint64_t& hash, uint64_t& imageSize);
